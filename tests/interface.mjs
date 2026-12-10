@@ -33,11 +33,7 @@ export async function testInterface({ browser, base, installFixtures, check, rem
   await browser.navigate(base);
   // The isolation worker may reload the page once after its first install.
   await waitFor(() => browser.evaluate(() => document.querySelector('#file-input') && document.readyState === 'complete'), 'converter');
-  await browser.evaluate(async () => {
-    if (navigator.serviceWorker && (await navigator.serviceWorker.getRegistrations()).length && !navigator.serviceWorker.controller) {
-      await Promise.race([new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })), new Promise(resolve => setTimeout(resolve, 2500))]);
-    }
-  }).catch(err => { if (!/context|navigation/i.test(err.message)) throw err; });
+  await waitFor(() => browser.evaluate(() => Boolean(navigator.serviceWorker?.controller)), 'project-scoped service worker activation', 60000);
   await waitFor(() => browser.evaluate(() => document.querySelector('#file-input') && document.readyState === 'complete'), 'controlled page');
   if (await browser.evaluate(() => Boolean(navigator.serviceWorker?.controller) && !crossOriginIsolated)) {
     await browser.send('Page.reload', { ignoreCache: false });

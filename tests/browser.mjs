@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
+import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { launchBrowser, waitFor } from './chromium.mjs';
 import { installFixtures } from './fixtures.mjs';
 import { serveBuild } from './static-server.mjs';
@@ -27,9 +30,15 @@ async function check(name, action) {
 }
 
 function native(args, data) {
-  return execFileSync(command, ['-hide_banner', '-loglevel', 'error', '-nostdin', ...args], {
-    input: data, maxBuffer: 16 * 1024 * 1024, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']
-  });
+  // Normal local MP4/M4A files can place moov after a large mdat and require a seek.
+  const directory = mkdtempSync(join(tmpdir(), 'audio-oracle-'));
+  const input = join(directory, 'input');
+  try {
+    writeFileSync(input, data);
+    return execFileSync(command, ['-hide_banner', '-loglevel', 'error', '-nostdin', ...args.map(x => x === 'pipe:0' ? input : x)], {
+      maxBuffer: 16 * 1024 * 1024, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']
+    });
+  } finally { unlinkSync(input); rmdirSync(directory); }
 }
 
 const outputs = {
@@ -106,15 +115,38 @@ try {
         return roundTrip(id, profile);
       });
     }
+    await check('Lossless outputs preserve every bit of 24-bit PCM', async () => {
+      const samples = Buffer.alloc(144000);
+      let sequence = 1;
+      for (let offset = 0; offset < samples.length; offset += 3) {
+        sequence = (Math.imul(sequence, 1664525) + 1013904223) >>> 0;
+        samples.writeUIntLE(sequence & 0xffffff, offset, 3);
+      }
+      const header = Buffer.alloc(44);
+      header.write('RIFF'); header.writeUInt32LE(36 + samples.length, 4); header.write('WAVEfmt ', 8);
+      header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(2, 22);
+      header.writeUInt32LE(48000, 24); header.writeUInt32LE(48000 * 6, 28); header.writeUInt16LE(6, 32);
+      header.writeUInt16LE(24, 34); header.write('data', 36); header.writeUInt32LE(samples.length, 40);
+      const file = Buffer.concat([header, samples]);
+      for (const id of ['wav', 'aiff', 'flac', 'alac']) {
+        const encoded = await browser.evaluate(async (data, id) => {
+          const { engine, fileFromBase64, base64 } = audioQA;
+          return base64(await engine.convert(fileFromBase64(data, 'original-24bit.wav'), { format: id }));
+        }, file.toString('base64'), id);
+        const decoded = native(['-i', 'pipe:0', '-c:a', 'pcm_s24le', '-f', 's24le', 'pipe:1'], Buffer.from(encoded, 'base64'));
+        assert.ok(decoded.equals(samples), id + ' changed 24-bit samples');
+      }
+      return { formats: ['wav', 'aiff', 'flac', 'alac'], pcmBytesPerFile: samples.length };
+    });
     if (options.has('--profiles')) {
       for (const id of Object.keys(outputs)) {
-        await check('Offered rate and bitrate boundaries: ' + id, async () => {
+        await check('All offered rate, channel and bitrate combinations: ' + id, async () => {
           const matrix = await browser.evaluate(async id => {
             const { engine, wav, api } = audioQA;
             const source = wav('settings.wav', 0.25);
             const format = api.FORMATS.find(x => x.id === id);
             const rates = format.rates;
-            const bits = format.bitrate ? [format.bitrates[0], format.bitrates.at(-1)] : [0];
+            const bits = format.bitrate ? format.bitrates : [0];
             const failures = [];
             let count = 0;
             for (const sampleRate of rates) for (const channels of [1, 2]) for (const bitrate of bits) {
