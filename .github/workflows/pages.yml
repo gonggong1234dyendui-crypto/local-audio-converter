@@ -1,0 +1,93 @@
+name: Test and deploy audio converter
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:release
+      - name: Install the independent reference decoder
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Exercise the actual WASM engines and browser interface
+        run: npm test -- --profiles
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+          QA_REPORT: browser-tests.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exercise Gecko and WebKit with the same project build
+        run: |
+          python -m pip install playwright==1.65.3
+          python -m playwright install --with-deps firefox webkit
+          python tests/other-browsers.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-test-report
+          path: browser-tests.json
+          if-no-files-found: warn
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: dist
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages-deployment
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4
+    outputs:
+      url: ${{ steps.publish.outputs.page_url }}
+
+  check-published-site:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the reference decoder
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Check the live Pages URL, isolated WASM, AAC and batch download
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+          TEST_SITE_URL: ${{ needs.deploy.outputs.url }}
+          QA_REPORT: pages-tests.json
+        run: node tests/browser.mjs --ui-only
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-pages-test-report
+          path: pages-tests.json
+          if-no-files-found: warn
