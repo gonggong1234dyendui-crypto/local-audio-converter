@@ -33,11 +33,7 @@ export async function testInterface({ browser, base, installFixtures, check, rem
   await browser.navigate(base);
   // The isolation worker may reload the page once after its first install.
   await waitFor(() => browser.evaluate(() => document.querySelector('#file-input') && document.readyState === 'complete'), 'converter');
-  await browser.evaluate(async () => {
-    if (navigator.serviceWorker && (await navigator.serviceWorker.getRegistrations()).length && !navigator.serviceWorker.controller) {
-      await Promise.race([new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })), new Promise(resolve => setTimeout(resolve, 2500))]);
-    }
-  }).catch(err => { if (!/context|navigation/i.test(err.message)) throw err; });
+  await waitFor(() => browser.evaluate(() => Boolean(navigator.serviceWorker?.controller)), 'project-scoped service worker activation', 60000);
   await waitFor(() => browser.evaluate(() => document.querySelector('#file-input') && document.readyState === 'complete'), 'controlled page');
   if (await browser.evaluate(() => Boolean(navigator.serviceWorker?.controller) && !crossOriginIsolated)) {
     await browser.send('Page.reload', { ignoreCache: false });
@@ -109,6 +105,10 @@ export async function testInterface({ browser, base, installFixtures, check, rem
       const archive = await waitFor(async () => (await readdir(dir)).find(name => name.toLowerCase().endsWith('.zip')), 'ZIP archive');
       const entries = readZip(await readFile(join(dir, archive)));
       assert.equal(entries.length, 2);
+      assert.ok(await browser.evaluate(() => {
+        const save = document.querySelector('a[download="wavefold-audio.zip"]');
+        return save?.href.startsWith('blob:') && save.getClientRects().length > 0;
+      }), 'A direct save link remains available for gesture-restricted browsers');
       assert.equal(new Set(entries.map(x => x.name.toLowerCase())).size, 2);
       assert.deepEqual(entries.map(x => rmsOfDecoded(x.file).seconds).sort((a, b) => a - b), [1, 2]);
       return { entries: entries.map(x => x.name), durations: times };

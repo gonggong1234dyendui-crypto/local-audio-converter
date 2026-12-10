@@ -24,7 +24,8 @@ The test input is a 1.5-second, 48 kHz, stereo, 16-bit PCM tone. Each row covers
 | Test | Observed result |
 | --- | --- |
 | High performance requested without cross-origin isolation | Single-thread fallback encoded and decoded all ten formats |
-| Offered conversion settings | 244 combinations passed. Every advertised format and sample rate produced readable output with the requested channel count in both mono and stereo. Each lossy format was tested at its lowest and highest offered bitrate |
+| Offered conversion settings | All 362 format, sample-rate, channel and bitrate combinations produced readable output. The sweep checked every offered bitrate and both mono and stereo. Opus decodes on its standard 48 kHz clock |
+| Lossless precision | A separate deterministic 24-bit stereo fixture exercised all 24 bits. Native decoding of the WAV, AIFF, FLAC and M4A/ALAC outputs reproduced all 144,000 original PCM bytes exactly |
 | Isolated desktop host | Multithread core encoded M4A AAC, probed it and decoded it back to WAV |
 | Static site under a project path, no host isolation headers | First visit registered the service worker. Reload established cross-origin isolation. Browser loaded both WASM and pthread assets and encoded AAC using the multithread core |
 | Source information, trim, gain and resampling | A 0.25–0.75 s clip produced 0.500 s of mono 24 kHz WAV. Native decoding measured RMS amplitude 0.08838 after 50% gain |
@@ -41,6 +42,12 @@ The test input is a 1.5-second, 48 kHz, stereo, 16-bit PCM tone. Each row covers
 | Firefox | Playwright Firefox 159.0 on Windows loaded the mobile-width UI. Single-thread and multithread cores each encoded AAC/M4A, ALAC/M4A, WAV, FLAC and MP3, then decoded all five back to WAV with measurable audio |
 | WebKit | Playwright WebKit 27.2 on Windows passed the same five-format round trips, both thread modes and the mobile-width UI smoke test |
 
+## Public GitHub Pages verification
+
+The public project URL served a working converter on December 9, 2026. In the signed-out test browser, the project-scoped service worker took control and a reload set `crossOriginIsolated` to `true`. The multithread core then converted the 1.5-second stereo fixture to a 25,442-byte M4A. FFprobe identified AAC. [Open the tested site](https://gonggong1234dyendui-crypto.github.io/local-audio-converter/)
+
+The public site also passed the duplicate-name FLAC batch, ZIP CRC and native decoding checks, dragged Unicode filename, four viewport widths, keyboard focus, playable 0.50-second preview, per-file edits, malformed input and cancel/recovery tests. The Chromium page trace contained 33 request events and reported no cross-origin HTTP requests or HTTP writes. The same public deployment was separately exercised in the visible Codex browser. A fresh first visit used single-threaded WASM to turn a two-second, 375 KiB PCM recording into 48.4 KiB of M4A/AAC. After a reload, multithreaded WASM produced 71.5 KiB of M4A/ALAC. [Initial deployment workflow](https://github.com/gonggong1234dyendui-crypto/local-audio-converter/actions/runs/48450916266)
+
 ## Reproduce
 
 Install Node 22 or newer, a current desktop Chrome, Chromium or Edge, and native FFmpeg on the test machine. The production application uses only its self-hosted WebAssembly assets. The native executable provides an independent test oracle.
@@ -52,7 +59,7 @@ npm test
 node tests/browser.mjs --profiles
 ```
 
-The test harness launches a temporary headless browser profile and loopback servers on available ports, then closes them. The default suite exercises both the engine and user interface. The optional `--profiles` pass additionally checks offered sample rates with mono and stereo output at the minimum and maximum offered bitrates. Use `--engine-only` or `--ui-only` to narrow the suite.
+The test harness launches a temporary headless browser profile and loopback servers on available ports, then closes them. The default suite exercises both the engine and user interface. The optional `--profiles` pass additionally checks every offered sample rate and bitrate with mono and stereo output. Use `--engine-only` or `--ui-only` to narrow the suite.
 
 Set `CHROME_BIN` or `FFMPEG_BIN` to the full executable path if auto-discovery is unavailable. Set `QA_REPORT` to a writable JSON filename to retain machine-readable results. Set `TEST_SITE_URL` to a deployed site's base URL to run the browser and download checks against its actual origin.
 

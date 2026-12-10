@@ -40,7 +40,7 @@ async function load(mode) {
   if (!response.ok) throw new Error('Engine download returned HTTP ' + response.status + '.');
   const size = Number(response.headers.get('content-length')) || 32000000;
   let bytes;
-  if (response.body) {
+  if (response.body && typeof TransformStream === 'function') {
     let received = 0, last = -1;
     const metered = new TransformStream({ transform(chunk, controller) {
       received += chunk.length;
@@ -124,10 +124,24 @@ function convert(options) {
   if (options.end != null && options.end !== '') args.push('-t', String(end - start));
   args.push('-map_chapters', '-1', '-map_metadata', options.metadata ? '0' : '-1');
   if (!options.metadata) args.push('-map_metadata:s:a', '-1');
+  else {
+    // Vorbis/Opus keep text on the stream. MP4/FLAC commonly expect it on
+    // the container. Carry descriptive tags across that boundary explicitly.
+    const descriptive = /^(title|artist|album|album_artist|albumartist|composer|comment|description|genre|date|year|track|tracknumber|disc|discnumber|copyright|publisher|isrc|lyrics)$/i;
+    for (const [key, value] of Object.entries(info.metadata)) {
+      if (descriptive.test(key)) args.push('-metadata', key + '=' + value);
+    }
+  }
   if (volume !== 1) args.push('-af', 'volume=' + volume);
   args.push('-c:a', outputCodec(format, info), '-threads', format.id === 'opus' ? '1' : '2');
   // High-complexity libopus exceeds the pinned core's small C stack at 48 kHz.
   if (format.id === 'opus') args.push('-compression_level', '0', '-frame_duration', '5');
+  if (format.id === 'alac') {
+    const highPrecision = info.bitDepth > 16 || /^(s32|flt|dbl)/.test(info.sampleFormat);
+    args.push('-sample_fmt', highPrecision ? 's32p' : 's16p');
+  }
+  // Write the M4A header first for progressive playback and non-seekable decoders.
+  if (format.muxer === 'ipod') args.push('-movflags', '+faststart');
   if (format.bitrate) {
     const bitrate = Number(options.bitrate) || format.defaultBitrate;
     if (!format.bitrates.includes(bitrate)) throw new Error('Unsupported bitrate for this encoder.');

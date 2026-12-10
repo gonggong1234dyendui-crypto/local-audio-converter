@@ -11,7 +11,7 @@ const output = (...names) => path.join(dist, ...names);
 await mkdir(dist, { recursive: true });
 await cp(source('public'), dist, { recursive: true });
 await cp(source('src'), output('src'), { recursive: true });
-for (const file of ['index.html', 'LICENSE', 'README.md', 'THIRD_PARTY.md', 'docs']) {
+for (const file of ['index.html', 'LICENSE', 'README.md', 'ARCHITECTURE.md', 'PRIVACY.md', 'TESTING.md', 'THIRD_PARTY.md']) {
   if (await stat(source(file)).catch(() => false)) await cp(source(file), output(file), { recursive: true });
 }
 for (const [name, mode] of [['core', 'single'], ['core-mt', 'multi']]) {
