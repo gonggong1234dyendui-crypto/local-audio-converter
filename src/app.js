@@ -16,6 +16,7 @@ let active = null;
 let formats = FORMATS;
 let engineFailed = false;
 let previewData = null;
+let zipLink = null;
 let currentMode = null;
 
 function say(message) { ui.status.textContent = message; }
@@ -144,7 +145,7 @@ function updateControls() {
   setActionLabel(ui.convert, pending > 1 ? 'Convert ' + pending + ' files' : 'Convert ' + (rows.length ? 'file' : 'files'));
   ui.cancel.hidden = !busy || active.type === 'zip';
   ui.cancel.disabled = !!active?.canceled;
-  ui['download-zip'].hidden = !done;
+  ui['download-zip'].hidden = !done || !!zipLink;
   ui['download-zip'].disabled = busy;
   ui['retry-engine'].hidden = !engineFailed;
   ui['retry-engine'].disabled = busy;
@@ -159,8 +160,15 @@ function updateControls() {
 }
 function dropResult(row) {
   if (!row.result) return;
+  clearZip();
   URL.revokeObjectURL(row.result.url);
   row.result = null;
+}
+function clearZip() {
+  if (!zipLink) return;
+  URL.revokeObjectURL(zipLink.href);
+  zipLink.remove();
+  zipLink = null;
 }
 function refreshRow(row) {
   const meta = [size(row.file.size)];
@@ -398,6 +406,7 @@ async function convert() {
         });
         check(task);
         const name = nameFor(row,format,used);
+        clearZip();
         row.result = {name,blob,url:URL.createObjectURL(blob)};
         row.state = 'Completed'; completed++;
       } catch (error) {
@@ -418,11 +427,12 @@ async function downloadZip() {
   say('Preparing ZIP…');
   try {
     const zip = await createZip(results);
-    const a = element('a');
-    a.href = URL.createObjectURL(zip); a.download = 'wavefold-audio.zip';
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-    say('ZIP download started.');
+    zipLink = element('a', 'secondary zip', 'Save prepared ZIP');
+    zipLink.href = URL.createObjectURL(zip);
+    zipLink.download = 'wavefold-audio.zip';
+    ui['download-zip'].after(zipLink);
+    zipLink.click();
+    say('ZIP ready. If the download did not open, use Save prepared ZIP.');
   } catch (error) { say('Could not prepare the ZIP. Download each file from the queue. ' + error.message); }
   finally { finish(task); }
 }
