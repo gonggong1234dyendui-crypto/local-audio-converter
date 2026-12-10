@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f6f6f3">
+  <meta name="description" content="Convert, trim, and export audio files privately in your browser with Wavefold.">
+  <title>Wavefold — Audio converter</title>
+  <link rel="icon" href="./src/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to converter</a>
+  <header class="mast">
+    <div class="wrap mast-inner">
+      <a class="brand" href="./" aria-label="Wavefold home"><img src="./src/favicon.svg" width="36" height="36" alt="">Wavefold</a>
+      <nav aria-label="Workspace tools">
+        <button type="button" class="nav-guide" data-dialog="guide-dialog"><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#book"/></svg>User guide</button>
+        <div class="theme-control">
+          <svg class="ico" aria-hidden="true"><use href="./src/ui.svg#device"/></svg>
+          <label class="sr-only" for="theme">Color theme</label>
+          <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="page-title">
+      <div class="intro-copy">
+        <div class="privacy-label"><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#shield"/></svg>Local processing</div>
+        <h1 id="page-title">Audio converter</h1>
+        <p>Convert, trim, and export your audio files.<br>Everything stays on your device.</p>
+      </div>
+      <div class="signal" aria-hidden="true"><img src="./src/signal.svg" alt=""></div>
+    </section>
+
+    <div class="workspace" id="workspace" tabindex="-1">
+      <div class="source-column">
+        <section class="panel source-panel" aria-labelledby="source-title">
+          <div class="panel-heading">
+            <div class="heading-title"><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#folder"/></svg><h2 id="source-title">Source files</h2></div>
+            <span class="count" id="queue-count">0 files</span>
+          </div>
+          <div class="source-body">
+            <div class="dropzone" id="dropzone">
+              <div class="file-art" aria-hidden="true">
+                <div class="file-sheet sheet-back"></div>
+                <div class="file-sheet sheet-front"><svg viewBox="0 0 40 30"><path d="M2 15h4l2.1-5.2 3.6 10.8 4.1-17.4 4.4 22.5 4.6-18.3 4.1 11.4 2.6-5.5 2.2 2H38" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+              </div>
+              <h3>Drop audio files here</h3>
+              <p class="format-hint">MP3, M4A, WAV, FLAC, and more</p>
+              <button type="button" class="secondary" id="add-files"><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#plus"/></svg>Choose files</button>
+            </div>
+            <input type="file" id="file-input" multiple accept="audio/*,.mp3,.m4a,.aac,.alac,.wav,.flac,.oga,.ogg,.opus,.aif,.aiff,.aifc,.wma,.mp4,.webm,.mka,.caf,.amr" hidden>
+            <ul id="queue" class="queue" aria-label="Source file queue"></ul>
+            <button type="button" class="text-button clear-files" id="clear-files" hidden>Clear files</button>
+          </div>
+        </section>
+
+        <section class="panel editor" id="editor" aria-labelledby="editor-title" hidden>
+          <div class="panel-heading"><div class="heading-title"><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#audio"/></svg><h2 id="editor-title">Clip editor</h2></div></div>
+          <div class="panel-body">
+            <h3 id="editor-name" class="editor-name"></h3>
+            <dl id="file-info" class="file-info"></dl>
+            <div class="preview-tools"><button type="button" class="secondary" id="prepare-preview"><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#play"/></svg>Prepare preview</button><span id="preview-note" class="note"></span></div>
+            <canvas id="waveform" width="900" height="130" aria-label="Waveform of the selected audio file" role="img" hidden></canvas>
+            <audio id="preview" controls preload="none" aria-label="Selected file preview" hidden></audio>
+            <div class="two-fields">
+              <label>Trim start (s)<input id="trim-start" type="number" min="0" step="0.01" value="0" inputmode="decimal"></label>
+              <label>Trim end (s)<input id="trim-end" type="number" min="0" step="0.01" placeholder="End of file" inputmode="decimal"></label>
+            </div>
+            <div class="volume-label"><label for="volume">Volume</label><output id="volume-value" for="volume">100%</output></div>
+            <input id="volume" type="range" min="0" max="200" step="1" value="100">
+          </div>
+        </section>
+      </div>
+
+      <section class="panel output-panel" aria-labelledby="output-title">
+        <div class="panel-heading"><div class="heading-title"><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#sliders"/></svg><h2 id="output-title">Output settings</h2></div><span class="scope">All files</span></div>
+        <div class="panel-body">
+          <label for="format">Output format</label>
+          <select id="format"><option value="mp3">MP3</option></select>
+          <div class="two-fields">
+            <label>Bitrate<select id="bitrate"><option value="192">192 kbps</option></select></label>
+            <label>Sample rate<select id="sample-rate"><option value="">Same as source</option></select></label>
+          </div>
+          <details class="advanced" id="advanced">
+            <summary><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#chevron"/></svg>Advanced settings</summary>
+            <div class="advanced-body">
+              <label>Channels<select id="channels"><option value="">Same as source</option><option value="1">Mono</option><option value="2">Stereo</option></select></label>
+              <label class="check"><input type="checkbox" id="metadata" checked>Keep source metadata</label>
+              <label>Processing mode<select id="mode"><option value="auto">Automatic</option><option value="low">Low memory</option><option value="high">High performance</option></select></label>
+              <p id="mode-note" class="note"></p>
+            </div>
+          </details>
+          <div class="convert-actions">
+            <button type="button" class="primary" id="convert" disabled><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#swap"/></svg><span data-label>Convert files</span></button>
+            <button type="button" class="secondary" id="cancel" hidden>Cancel</button>
+          </div>
+          <progress id="progress" max="100" value="0" aria-label="Conversion progress" hidden></progress>
+          <p class="status" id="status" role="status" aria-live="polite" aria-atomic="true">Add files to start converting.</p>
+          <button type="button" id="download-zip" class="secondary zip" hidden><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#download"/></svg>Download ZIP</button>
+        </div>
+      </section>
+    </div>
+    <section class="engine" aria-labelledby="engine-title">
+      <span class="engine-icon"><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#cpu"/></svg></span>
+      <div class="engine-copy"><h2 id="engine-title">Conversion engine</h2><p id="engine-status" role="status">Loads locally when needed.</p></div>
+      <progress id="engine-progress" max="100" value="0" aria-label="Engine loading progress" hidden></progress>
+      <button type="button" class="secondary" id="retry-engine" hidden>Retry engine</button>
+    </section>
+    <noscript><p>Enable JavaScript to use the local audio converter.</p></noscript>
+  </main>
+  <footer class="wrap footer">
+    <span class="footer-brand"><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#mark"/></svg>Wavefold</span>
+    <div><button type="button" data-dialog="privacy-dialog">Privacy</button><a href="./licenses/">Licenses</a><a href="https://github.com/gonggong1234dyendui-crypto/local-audio-converter"><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#code"/></svg>Source code</a></div>
+  </footer>
+
+  <dialog id="guide-dialog" aria-labelledby="guide-title">
+    <div class="dialog-heading"><h2 id="guide-title">User guide</h2><button type="button" class="icon-button" data-close-dialog aria-label="Close user guide"><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#close"/></svg></button></div>
+    <div class="dialog-body">
+      <h3>Add your audio</h3><p>Choose files or drop them into Source files. Select a file in the queue to inspect its audio stream, prepare a preview, or set its trim and volume.</p>
+      <h3>Choose an output</h3><p>Output settings apply to the batch. M4A can contain AAC for smaller files or ALAC for lossless audio. Lossless encoding preserves the audio supplied to the encoder. It cannot restore detail removed by earlier compression.</p>
+      <h3>Convert and download</h3><p>Start the conversion and keep this tab open. Download a finished file from its row or save the results together as a ZIP.</p>
+      <h3>Processing modes</h3><p>Automatic uses an available engine suited to your browser. Low memory uses a single thread. High performance can use multiple threads when the browser supports cross-origin isolation. On phones, smaller batches reduce memory use.</p>
+    </div>
+  </dialog>
+  <dialog id="privacy-dialog" aria-labelledby="privacy-title">
+    <div class="dialog-heading"><h2 id="privacy-title">Privacy</h2><button type="button" class="icon-button" data-close-dialog aria-label="Close privacy details"><svg class="ico" aria-hidden="true"><use href="./src/ui.svg#close"/></svg></button></div>
+    <div class="dialog-body">
+      <h3>Your audio stays here</h3><p>Wavefold reads the files you choose on this device. Conversion and preview run in your browser. Your originals stay untouched.</p>
+      <h3>What gets downloaded</h3><p>Your browser requests the application and its conversion engine from this site's host. Audio, file names, and conversion settings stay in the tab. Wavefold has no accounts, advertising, or analytics.</p>
+      <h3>After conversion</h3><p>Save any results you want to keep before closing the tab. Use Advanced settings to choose whether exported files carry supported source metadata.</p>
+    </div>
+  </dialog>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
+

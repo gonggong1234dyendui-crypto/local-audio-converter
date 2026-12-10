@@ -1,0 +1,20 @@
+{
+  "name": "local-audio-converter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A private audio conversion workspace powered by browser-local FFmpeg WebAssembly.",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:release": "node scripts/build.mjs --release",
+    "start": "node scripts/serve.mjs",
+    "test": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "@ffmpeg/core": "0.12.10",
+    "@ffmpeg/core-mt": "0.12.10",
+    "fflate": "0.8.2"
+  }
+}

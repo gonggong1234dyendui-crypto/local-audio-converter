@@ -6,7 +6,7 @@ Wavefold converts audio files on your device. Open the converter, add a recordin
 
 ## Convert a file
 
-1. Choose **Add files** or drag audio onto the import area. The first import loads a self-hosted FFmpeg engine. Keep the tab open while it works.
+1. Select **Choose files** or drag audio onto the import area. The first import loads a self-hosted FFmpeg engine. Keep the tab open while it works.
 2. Select a file in the queue to inspect its actual audio codec, sample rate, duration, channels and available tags. A filename ending in `.m4a` can contain AAC or Apple Lossless.
 3. To edit that file, enter trim points in seconds. Leave the end blank to include the remainder. Set volume to 100% for the source level. Prepare a source preview to hear and see up to 30 seconds beginning at the trim start. The preview plays before the output volume adjustment.
 4. Choose an output format. Sample rate, channel count, bitrate (for lossy formats) and metadata settings apply to the queue. Automatic sample rate uses the source rate where the encoder permits. Choose mono or stereo for an explicit channel conversion.
