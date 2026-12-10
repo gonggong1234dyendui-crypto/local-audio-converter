@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.designfirst/
+.local/
+.tools/
+.cache/
+test-results/
+*.log
